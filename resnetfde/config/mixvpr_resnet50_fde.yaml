@@ -1,0 +1,105 @@
+# ----------------------------------------------------------------------------
+# ResNetFDE + MixVPR — based on original resnet50_mixvpr.yaml
+# Only changes: backbone class → ResNetFDE, added fde_* params
+# ----------------------------------------------------------------------------
+
+#---------------------------------------------------
+# Datamodule Configuration
+#---------------------------------------------------
+datamodule:
+  train_set_name: "gsv-cities-light" # use "gsv-cities" if you have downloaded the full dataset
+  train_image_size: 
+    - 320
+    - 320
+  img_per_place: 4
+  batch_size: 60
+  num_workers: 8
+  val_set_names:
+    - "msls-val"
+    - "pitts30k-val"
+
+#---------------------------------------------------
+# VPR Model Configuration
+#---------------------------------------------------
+# backbone:
+#   module: src.models.backbones
+#   class: ResNetFDE                          # ← 改动1: ResNet → ResNetFDE
+#   params:
+#     backbone_name: "resnet50"
+#     pretrained: true
+#     crop_last_block: true                   # ← 保持原版: true → 输出 (B, 1024, 20, 20)
+#     num_unfrozen_blocks: 1
+#     # ---- FDE 新增参数 ----                  # ← 改动2: 新增以下参数
+#     fde_strategy: "append"
+#     fde_beta: 0.8
+#     fde_t_end: 1.0
+#     fde_step_size: 0.25
+#     fde_method: "predictor"
+#     fde_learnable_beta: false
+#     fde_channel_reduce: 128                 # 1024维降到128再求解FDE，节省显存
+#     fde_memory:
+
+# aggregator:
+#   module: src.models.aggregators
+#   class: MixVPR
+#   params:
+#     in_channels:  # if left blank we will use backbone.out_channels.
+#     in_h: 20            # crop_last_block=true + 320x320 → 20x20
+#     in_w: 20
+#     out_channels: 512
+#     mix_depth: 4
+#     mlp_ratio: 1
+#     out_rows: 4
+
+backbone:
+  module: src.models.backbones
+  class: ResNetFDE
+  params:
+    backbone_name: "resnet50"
+    pretrained: true
+    crop_last_block: false                  # ← 改这里
+    num_unfrozen_blocks: 1
+    fde_strategy: "append"
+    fde_beta: 0.8
+    fde_t_end: 1.0
+    fde_step_size: 0.25
+    fde_method: "predictor"
+    fde_learnable_beta: false
+    fde_channel_reduce: 128
+    fde_memory:
+
+aggregator:
+  module: src.models.aggregators
+  class: MixVPR
+  params:
+    in_channels:                            # 自动变为 2048
+    in_h: 10                                # ← 20 → 10
+    in_w: 10                                # ← 20 → 10
+    out_channels: 512
+    mix_depth: 4
+    mlp_ratio: 1
+    out_rows: 4
+#---------------------------------------------------
+# Loss Function Configuration
+#---------------------------------------------------
+loss_function: 
+  module: src.losses
+  class: VPRLossFunction
+  params:
+    loss_fn_name: "MultiSimilarityLoss"
+    miner_name: "MultiSimilarityMiner"
+
+#---------------------------------------------------
+# Trainer Configuration
+#---------------------------------------------------
+trainer:
+  optimizer: adamw
+  lr: 0.0002      # learning rate
+  wd: 0.001       # weight decay
+  warmup: 1500    # linear warmup steps
+  max_epochs: 40
+  milestones:
+    - 10
+    - 20
+    - 30
+  lr_mult: 0.1

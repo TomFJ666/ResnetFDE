@@ -1,0 +1,7 @@
+datasets:
+  train:
+    gsv-cities: /root/OpenVPRLab-main/data/train/gsv-cities
+    gsv-cities-light: /root/autodl-tmp/OpenVPRLab/data/train/gsv-cities-light
+  val:
+    msls-val: /root/autodl-tmp/OpenVPRLab/data/val/msls-val
+    pitts30k-val: /root/autodl-tmp/OpenVPRLab/data/val/pitts30k-val

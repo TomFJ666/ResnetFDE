@@ -1,0 +1,78 @@
+# ----------------------------------------------------------------------------
+# ResNetFDE + BoQ — based on original boq_resnet50.yaml
+# Only changes: backbone class → ResNetFDE, added fde_* params
+# ----------------------------------------------------------------------------
+
+#---------------------------------------------------
+# Datamodule Configuration
+#---------------------------------------------------
+datamodule:
+  train_set_name: "gsv-cities-light" # use "gsv-cities" if you have downloaded the full dataset
+  train_image_size: 
+    - 320
+    - 320
+  val_image_size: 
+    - 384
+    - 384
+  img_per_place: 4
+  batch_size: 60
+  num_workers: 8
+  val_set_names:
+    - "msls-val"
+    - "pitts30k-val"
+
+#---------------------------------------------------
+# VPR Model Configuration
+#---------------------------------------------------
+backbone:
+  module: src.models.backbones
+  class: ResNetFDE                          # ← 改动1: ResNet → ResNetFDE
+  params:
+    backbone_name: "resnet50"               # ← 保持原版: resnet18
+    pretrained: true
+    num_unfrozen_blocks: 1                  # ← 保持原版: 2
+    crop_last_block: true                 # ← 保持原版: False → resnet18 输出 (B, 512, 10, 10)
+    # ---- FDE 新增参数 ----                  # ← 改动2: 新增以下参数
+    fde_strategy: "append"
+    fde_beta: 0.3
+    fde_t_end: 1.0
+    fde_step_size: 0.25
+    fde_method: "predictor"
+    fde_learnable_beta: false
+    fde_channel_reduce: 128                # 512→128, resnet18通道少，压力不大
+    fde_memory:
+
+aggregator:
+  module: src.models.aggregators
+  class: BoQ
+  params:
+    in_channels:  # if left blank we will use backbone.out_channels (= 512 for resnet18)
+    proj_channels: 256
+    num_queries: 32
+    num_layers: 2
+    row_dim: 8
+
+#---------------------------------------------------
+# Loss Function Configuration
+#---------------------------------------------------
+loss_function: 
+  module: src.losses
+  class: VPRLossFunction
+  params:
+    loss_fn_name: "MultiSimilarityLoss"
+    miner_name: "MultiSimilarityMiner"
+
+#---------------------------------------------------
+# Trainer Configuration
+#---------------------------------------------------
+trainer:
+  optimizer: adamw
+  lr: 0.0001      # learning rate
+  wd: 0.001       # weight decay
+  warmup: 1500    # linear warmup steps
+  max_epochs: 40
+  milestones:
+    - 10
+    - 20
+    - 30
+  lr_mult: 0.1
